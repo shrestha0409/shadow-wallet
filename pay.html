@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>SecurePay – Send Money</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --surface3: #1e2a40;
+    --border: #1f2f47;
+    --border-glow: rgba(14,165,233,0.25);
+    --text: #e8f0fe;
+    --muted: #6b87a8;
+    --accent: #0ea5e9;
+    --accent-dark: #0284c7;
+    --accent-glow: rgba(14,165,233,0.3);
+    --success: #10b981;
+    --danger: #f43f5e;
+    --warn: #f59e0b;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    --shadow-lg: 0 16px 48px rgba(0,0,0,0.6);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Sora', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .phone {
+    width: 390px;
+    min-height: 100vh;
+    background: var(--surface);
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  @media (min-width: 500px) {
+    body { background: #050810; }
+    .phone {
+      min-height: unset;
+      max-height: 860px;
+      border-radius: 44px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg), 0 0 60px rgba(14,165,233,0.06);
+    }
+  }
+
+  /* Status bar */
+  .statusbar {
+    background: #080c14;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 13px 22px 11px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    flex-shrink: 0;
+    letter-spacing: 0.5px;
+  }
+  .statusbar .time { color: var(--text); font-size: 12px; }
+
+  /* Header */
+  .header {
+    background: linear-gradient(180deg, #080c14 0%, #0e1520 100%);
+    padding: 18px 24px 30px;
+    color: var(--text);
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+  .header::before {
+    content: '';
+    position: absolute; top: -60px; right: -60px;
+    width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(14,165,233,0.12), transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .header-back { font-size: 12px; color: var(--muted); margin-bottom: 14px; cursor: pointer; display: flex; align-items: center; gap: 5px; letter-spacing: 0.3px; }
+  .header h1 { font-size: 28px; font-weight: 800; letter-spacing: -1px; color: var(--text); }
+  .header p { font-size: 12px; color: var(--muted); margin-top: 3px; letter-spacing: 1px; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+
+  /* Body */
+  .body {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    background: var(--bg);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  /* Balance strip */
+  .balance-strip {
+    background: linear-gradient(135deg, #0d1f3c 0%, #0a1628 100%);
+    border: 1px solid var(--border-glow);
+    border-radius: 22px;
+    padding: 20px 22px;
+    margin-bottom: 18px;
+    color: var(--text);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.4s;
+  }
+  .balance-strip.deducted {
+    border-color: rgba(244,63,94,0.5);
+    animation: flashRed 0.6s ease;
+  }
+  .balance-strip.credited {
+    border-color: rgba(16,185,129,0.5);
+    animation: flashGreen 0.6s ease;
+  }
+  @keyframes flashRed {
+    0%,100% { box-shadow: none; }
+    50% { box-shadow: 0 0 24px rgba(244,63,94,0.4); }
+  }
+  @keyframes flashGreen {
+    0%,100% { box-shadow: none; }
+    50% { box-shadow: 0 0 24px rgba(16,185,129,0.4); }
+  }
+  .balance-strip::before {
+    content: '';
+    position: absolute; top: -30px; right: -30px;
+    width: 120px; height: 120px;
+    background: radial-gradient(circle, rgba(14,165,233,0.08), transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .bal-left .label {
+    font-size: 10px; opacity: 0.55; letter-spacing: 1.5px;
+    text-transform: uppercase; font-family: 'JetBrains Mono', monospace;
+    margin-bottom: 4px;
+  }
+  .bal-left .val {
+    font-size: 30px; font-weight: 800; letter-spacing: -1.5px;
+    color: var(--text); line-height: 1;
+    transition: all 0.5s;
+  }
+  .bal-left .val.animating { color: var(--accent); }
+  .bal-left .acct {
+    font-size: 10px; opacity: 0.45; font-family: 'JetBrains Mono', monospace;
+    margin-top: 5px; letter-spacing: 1px;
+  }
+  .avatar {
+    width: 46px; height: 46px;
+    background: linear-gradient(135deg, rgba(14,165,233,0.15), rgba(14,165,233,0.05));
+    border: 1px solid rgba(14,165,233,0.2);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  /* Delta badge */
+  .delta-badge {
+    position: absolute; top: 10px; right: 72px;
+    font-size: 11px; font-family: 'JetBrains Mono', monospace; font-weight: 600;
+    padding: 3px 10px; border-radius: 20px;
+    opacity: 0; transform: translateY(4px);
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+  }
+  .delta-badge.show { opacity: 1; transform: translateY(0); }
+  .delta-badge.minus { background: rgba(244,63,94,0.12); color: var(--danger); border: 1px solid rgba(244,63,94,0.25); }
+  .delta-badge.plus  { background: rgba(16,185,129,0.12); color: var(--success); border: 1px solid rgba(16,185,129,0.25); }
+
+  /* Section */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .section-title {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 14px; font-family: 'JetBrains Mono', monospace;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::before {
+    content: ''; display: block;
+    width: 3px; height: 10px;
+    background: var(--accent); border-radius: 2px; flex-shrink: 0;
+  }
+
+  /* Field */
+  .field { margin-bottom: 12px; }
+  .field label {
+    font-size: 10px; font-weight: 600; color: var(--muted);
+    display: block; margin-bottom: 6px;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .field input, .field select {
+    width: 100%; padding: 13px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    font-family: 'Sora', sans-serif;
+    font-size: 15px; font-weight: 500;
+    color: var(--text);
+    outline: none; transition: all 0.2s;
+    -webkit-appearance: none;
+  }
+  .field input:focus {
+    border-color: var(--accent);
+    background: var(--surface3);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  .field input::placeholder { color: var(--muted); opacity: 0.5; }
+  .field .prefix-wrap { position: relative; }
+  .field .prefix {
+    position: absolute; left: 14px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px; font-weight: 700;
+    color: var(--muted); pointer-events: none;
+  }
+  .field .prefix ~ input { padding-left: 30px; }
+
+  /* Threshold notice */
+  .threshold-notice {
+    background: rgba(14,165,233,0.05);
+    border: 1px solid rgba(14,165,233,0.15);
+    border-radius: 12px; padding: 10px 14px;
+    font-size: 11px; color: rgba(14,165,233,0.8);
+    display: flex; align-items: center; gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    margin-bottom: 12px; letter-spacing: 0.3px;
+  }
+
+  /* Signals */
+  .signals { display: flex; flex-direction: column; gap: 7px; }
+  .signal-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 13px; border-radius: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    transition: border-color 0.3s;
+  }
+  .signal-name { font-size: 12px; color: var(--text); display: flex; align-items: center; gap: 9px; }
+  .signal-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; transition: all 0.3s; }
+  .dot-flagged { background: var(--danger); box-shadow: 0 0 8px rgba(244,63,94,0.6); }
+  .dot-clear   { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.4); }
+  .signal-badge {
+    font-size: 9px; font-family: 'JetBrains Mono', monospace; font-weight: 700;
+    padding: 3px 9px; border-radius: 20px; letter-spacing: 0.5px;
+    transition: all 0.3s;
+  }
+  .badge-flag { background: rgba(244,63,94,0.1); color: var(--danger); border: 1px solid rgba(244,63,94,0.25); }
+  .badge-ok   { background: rgba(16,185,129,0.1); color: var(--success); border: 1px solid rgba(16,185,129,0.25); }
+  .badge-wait { background: var(--surface3); color: var(--muted); border: 1px solid var(--border); }
+
+  /* Score bar */
+  .score-wrap { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .score-top {
+    display: flex; justify-content: space-between;
+    font-size: 10px; font-family: 'JetBrains Mono', monospace;
+    color: var(--muted); margin-bottom: 8px; letter-spacing: 0.5px;
+  }
+  .score-bar { height: 5px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 3px; transition: width 0.8s ease, background 0.5s; }
+  .mode-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 12px; padding: 11px 14px; border-radius: 13px;
+    border: 1px solid;
+    transition: all 0.4s;
+  }
+  .mode-normal { background: rgba(16,185,129,0.06); border-color: rgba(16,185,129,0.2); }
+  .mode-shadow { background: rgba(245,158,11,0.06); border-color: rgba(245,158,11,0.2); }
+  .mode-label { font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.5px; }
+  .mode-label.normal { color: var(--success); }
+  .mode-label.shadow { color: var(--warn); }
+  .mode-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Pay button */
+  .pay-btn {
+    width: 100%; padding: 16px;
+    background: linear-gradient(135deg, #0ea5e9, #0369a1);
+    color: white; border: none; border-radius: 18px;
+    font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 700;
+    cursor: pointer; letter-spacing: 0.3px;
+    box-shadow: 0 6px 24px rgba(14,165,233,0.35);
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .pay-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(14,165,233,0.45); }
+  .pay-btn:active:not(:disabled) { transform: translateY(0); }
+  .pay-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Result card */
+  #result { margin-top: 16px; }
+  .result-card {
+    border-radius: 20px; padding: 20px;
+    animation: slideUp 0.4s cubic-bezier(0.175,0.885,0.32,1.275);
+    border: 1px solid;
+  }
+  @keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  .result-success { background: rgba(16,185,129,0.06); border-color: rgba(16,185,129,0.25); }
+  .result-shadow  { background: rgba(245,158,11,0.06);  border-color: rgba(245,158,11,0.25); }
+  .result-icon { font-size: 32px; margin-bottom: 10px; text-align: center; }
+  .result-title { font-size: 17px; font-weight: 800; text-align: center; margin-bottom: 3px; letter-spacing: -0.5px; }
+  .result-sub { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 14px; }
+  .result-rows { display: flex; flex-direction: column; }
+  .result-row {
+    display: flex; justify-content: space-between;
+    padding: 7px 0; border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .result-row:last-child { border-bottom: none; }
+  .result-row .rk { color: var(--muted); }
+  .result-row .rv { font-weight: 600; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .rv.ok   { color: var(--success); }
+  .rv.warn { color: var(--warn); }
+
+  /* Balance change notice inside result */
+  .balance-change {
+    margin-top: 12px; padding: 10px 13px;
+    border-radius: 12px; font-size: 12px;
+    font-family: 'JetBrains Mono', monospace; font-weight: 600;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .bc-deducted { background: rgba(244,63,94,0.08); color: var(--danger); border: 1px solid rgba(244,63,94,0.2); }
+  .bc-held     { background: rgba(245,158,11,0.08); color: var(--warn); border: 1px solid rgba(245,158,11,0.2); }
+
+  /* Spinner */
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2.5px solid rgba(255,255,255,0.3);
+    border-top-color: white; border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Loading skeleton */
+  .skeleton {
+    height: 30px; background: var(--surface2);
+    border-radius: 8px;
+    animation: shimmer 1.5s ease infinite;
+    background: linear-gradient(90deg, var(--surface2) 0%, var(--surface3) 50%, var(--surface2) 100%);
+    background-size: 200% 100%;
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span class="time">9:41</span>
+    <span>SecurePay</span>
+    <span>📶 🔋</span>
+  </div>
+
+  <div class="header">
+    <div class="header-back">← Home</div>
+    <h1>Send Money</h1>
+    <p>Protected · Verified · Secure</p>
+  </div>
+
+  <div class="body">
+
+    <!-- Balance -->
+    <div class="balance-strip" id="balance-strip">
+      <div class="bal-left">
+        <div class="label">Available Balance</div>
+        <div class="val" id="balance-val">₹—</div>
+        <div class="acct">XXXX 4821 · Savings</div>
+      </div>
+      <div class="delta-badge" id="delta-badge"></div>
+      <div class="avatar">👤</div>
+    </div>
+
+    <!-- Transfer form -->
+    <div class="section">
+      <div class="section-title">Transfer Details</div>
+
+      <div class="field">
+        <label>From</label>
+        <input id="user" value="Shrestha" placeholder="Your name">
+      </div>
+      <div class="field">
+        <label>To</label>
+        <input id="recipient" value="Rahul" placeholder="Recipient name">
+      </div>
+      <div class="field">
+        <label>Amount</label>
+        <div class="prefix-wrap">
+          <span class="prefix">₹</span>
+          <input id="amount" type="number" placeholder="0" oninput="onAmountChange()">
+        </div>
+      </div>
+
+      <div class="threshold-notice">
+        ⚡ Shadow mode auto-activates above ₹10,000
+      </div>
+    </div>
+
+    <!-- Risk Engine -->
+    <div class="section">
+      <div class="section-title">Risk Detection Engine</div>
+      <div class="signals">
+        <div class="signal-row">
+          <div class="signal-name">
+            <div class="signal-dot dot-flagged"></div>
+            SIM changed &lt;72 hrs ago
+          </div>
+          <span class="signal-badge badge-flag">FLAGGED</span>
+        </div>
+        <div class="signal-row">
+          <div class="signal-name">
+            <div class="signal-dot dot-flagged"></div>
+            New device / unknown browser
+          </div>
+          <span class="signal-badge badge-flag">FLAGGED</span>
+        </div>
+        <div class="signal-row">
+          <div class="signal-name">
+            <div class="signal-dot dot-flagged"></div>
+            New / unknown recipient
+          </div>
+          <span class="signal-badge badge-flag">FLAGGED</span>
+        </div>
+        <div class="signal-row" id="signal-amount">
+          <div class="signal-name">
+            <div class="signal-dot" id="dot-amount"></div>
+            Amount above ₹10,000
+          </div>
+          <span class="signal-badge badge-wait" id="badge-amount">WAITING</span>
+        </div>
+      </div>
+
+      <div class="score-wrap">
+        <div class="score-top">
+          <span>Risk Score</span>
+          <span id="score-val">75 / 100</span>
+        </div>
+        <div class="score-bar">
+          <div class="score-fill" id="score-fill" style="width:75%;background:#f43f5e;"></div>
+        </div>
+        <div id="mode-row" class="mode-row mode-shadow" style="margin-top:12px;">
+          <div>
+            <div class="mode-label shadow" id="mode-label">⚠ SHADOW MODE</div>
+            <div class="mode-desc" id="mode-desc">Money held · Needs verification</div>
+          </div>
+          <span style="font-size:18px;" id="mode-icon">🔐</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pay button -->
+    <button class="pay-btn" id="pay-btn" onclick="sendPayment()">
+      <span id="btn-text">Pay Now</span>
+    </button>
+
+    <div id="result"></div>
+    <div style="height:16px;"></div>
+
+  </div>
+</div>
+
+<script>
+const API = "http://127.0.0.1:5000";
+let currentBalance = null;
+
+// ── Format ─────────────────────────────────────────────────────────
+function fmt(n) {
+  return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+}
+
+// ── Fetch & display balance ────────────────────────────────────────
+async function fetchBalance() {
+  try {
+    const res = await fetch(API + "/balance");
+    const data = await res.json();
+    setBalance(data.balance, false);
+  } catch(e) {
+    document.getElementById('balance-val').textContent = '₹—';
+  }
+}
+
+function setBalance(newBal, animate) {
+  const oldBal = currentBalance;
+  currentBalance = newBal;
+
+  const valEl    = document.getElementById('balance-val');
+  const strip    = document.getElementById('balance-strip');
+  const deltaBadge = document.getElementById('delta-badge');
+
+  valEl.textContent = fmt(newBal);
+
+  if (!animate || oldBal === null) return;
+
+  const diff = newBal - oldBal;
+  if (Math.abs(diff) < 1) return;
+
+  // Animate strip
+  const cls = diff < 0 ? 'deducted' : 'credited';
+  strip.classList.add(cls);
+  setTimeout(() => strip.classList.remove(cls), 700);
+
+  // Delta badge
+  deltaBadge.textContent = (diff > 0 ? '+' : '') + fmt(diff);
+  deltaBadge.className = 'delta-badge show ' + (diff < 0 ? 'minus' : 'plus');
+  valEl.classList.add('animating');
+  setTimeout(() => {
+    deltaBadge.classList.remove('show');
+    valEl.classList.remove('animating');
+  }, 2500);
+}
+
+// ── Amount change → update signals ────────────────────────────────
+function onAmountChange() {
+  const amt  = Number(document.getElementById('amount').value);
+  const over = amt > 10000;
+  const dot  = document.getElementById('dot-amount');
+  const badge = document.getElementById('badge-amount');
+
+  if (over) {
+    dot.className = 'signal-dot dot-flagged';
+    badge.className = 'signal-badge badge-flag';
+    badge.textContent = 'FLAGGED';
+  } else {
+    dot.className = 'signal-dot';
+    dot.style.background = amt > 0 ? '#10b981' : '#3b4f6b';
+    dot.style.boxShadow  = amt > 0 ? '0 0 6px rgba(16,185,129,0.4)' : 'none';
+    badge.className = 'signal-badge ' + (amt > 0 ? 'badge-ok' : 'badge-wait');
+    badge.textContent = amt > 0 ? 'CLEAR' : 'WAITING';
+  }
+
+  const flagged = 3 + (over ? 1 : 0);
+  const score   = flagged >= 4 ? 95 : flagged >= 3 ? 75 : 40;
+  document.getElementById('score-val').textContent = score + ' / 100';
+  const fill = document.getElementById('score-fill');
+  fill.style.width      = score + '%';
+  fill.style.background = score >= 50 ? '#f43f5e' : '#10b981';
+
+  const isShadow = flagged >= 2;
+  document.getElementById('mode-row').className = 'mode-row ' + (isShadow ? 'mode-shadow' : 'mode-normal');
+  const ml = document.getElementById('mode-label');
+  ml.className = 'mode-label ' + (isShadow ? 'shadow' : 'normal');
+  ml.textContent = isShadow ? '⚠ SHADOW MODE' : '✅ NORMAL MODE';
+  document.getElementById('mode-desc').textContent = isShadow ? 'Money held · Needs verification' : 'Transfer directly · Instant';
+  document.getElementById('mode-icon').textContent = isShadow ? '🔐' : '✅';
+}
+
+// ── Send ──────────────────────────────────────────────────────────
+async function sendPayment() {
+  const user      = document.getElementById('user').value.trim();
+  const recipient = document.getElementById('recipient').value.trim();
+  const amount    = Number(document.getElementById('amount').value);
+
+  if (!user || !recipient || !amount) { alert('Please fill all fields'); return; }
+
+  const btn     = document.getElementById('pay-btn');
+  const btnText = document.getElementById('btn-text');
+  btn.disabled = true;
+  btnText.innerHTML = '<div class="spinner"></div>';
+
+  try {
+    const res  = await fetch(API + "/transaction", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user, recipient, amount,
+        is_sim_recent: true, is_new_device: true, is_new_recipient: true
+      })
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      document.getElementById('result').innerHTML = `
+        <div class="result-card" style="background:rgba(244,63,94,0.06);border-color:rgba(244,63,94,0.25);">
+          <div class="result-icon">⚠️</div>
+          <div class="result-title" style="color:var(--danger);">Error</div>
+          <div class="result-sub">${data.error}</div>
+        </div>`;
+      btn.disabled = false; btnText.textContent = 'Try Again'; return;
+    }
+
+    // Update balance display (animate)
+    setBalance(data.balance, true);
+
+    const isShadow = data.mode === 'SHADOW';
+
+    // Always show "success" to user (deception layer)
+    document.getElementById('result').innerHTML = `
+      <div class="result-card ${isShadow ? 'result-shadow' : 'result-success'}">
+        <div class="result-icon">${isShadow ? '🔐' : '✅'}</div>
+        <div class="result-title" style="color:${isShadow ? 'var(--warn)' : 'var(--success)'};">
+          Payment Successful!
+        </div>
+        <div class="result-sub">${fmt(amount)} sent to ${recipient}</div>
+        <div class="result-rows">
+          <div class="result-row"><span class="rk">Reference ID</span><span class="rv">#${data.transaction_id}</span></div>
+          <div class="result-row"><span class="rk">Recipient</span><span class="rv">${recipient}</span></div>
+          <div class="result-row"><span class="rk">Amount</span><span class="rv">${fmt(amount)}</span></div>
+          <div class="result-row"><span class="rk">Status</span><span class="rv ${isShadow ? 'warn' : 'ok'}">${isShadow ? 'Processing...' : 'Completed ✓'}</span></div>
+          <div class="result-row"><span class="rk">Time</span><span class="rv">${new Date().toLocaleTimeString()}</span></div>
+        </div>
+        <div class="balance-change ${isShadow ? 'bc-held' : 'bc-deducted'}">
+          ${isShadow
+            ? `🔐 ${fmt(amount)} held in vault · No deduction yet`
+            : `💸 ${fmt(amount)} deducted · New balance: ${fmt(data.balance)}`
+          }
+        </div>
+      </div>
+    `;
+
+  } catch(e) {
+    document.getElementById('result').innerHTML = `
+      <div class="result-card" style="background:rgba(244,63,94,0.06);border-color:rgba(244,63,94,0.25);">
+        <div class="result-icon">📡</div>
+        <div class="result-title" style="color:var(--danger);">Connection Error</div>
+        <div class="result-sub">Make sure Flask server is running on port 5000</div>
+      </div>`;
+  }
+
+  btn.disabled = false;
+  btnText.textContent = 'Pay Again';
+}
+
+// Init
+fetchBalance();
+onAmountChange();
+</script>
+</body>
+</html>

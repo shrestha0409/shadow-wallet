@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Shadow Vault – Verify</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #09040f;
+    --surface: #110d1a;
+    --surface2: #1a1226;
+    --surface3: #221730;
+    --border: #2a1f3d;
+    --border-glow: rgba(139,92,246,0.25);
+    --text: #ede9fe;
+    --muted: #7c6aad;
+    --muted-soft: #a78bfa;
+    --accent: #8b5cf6;
+    --accent-dark: #6d28d9;
+    --accent-glow: rgba(139,92,246,0.25);
+    --success: #10b981;
+    --danger: #f43f5e;
+    --warn: #f59e0b;
+    --shadow: 0 4px 24px rgba(0,0,0,0.5);
+    --shadow-lg: 0 16px 48px rgba(0,0,0,0.7);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Sora', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .phone {
+    width: 390px; min-height: 100vh;
+    background: var(--surface);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  @media (min-width: 500px) {
+    body { background: #040208; }
+    .phone {
+      min-height: unset; max-height: 860px;
+      border-radius: 44px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg), 0 0 60px rgba(139,92,246,0.06);
+    }
+  }
+
+  .statusbar {
+    background: #060410;
+    color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 13px 22px 11px;
+    font-size: 11px; font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    flex-shrink: 0; letter-spacing: 0.5px;
+  }
+  .statusbar .time { color: var(--text); font-size: 12px; }
+
+  .header {
+    background: linear-gradient(180deg, #060410 0%, #0d0818 100%);
+    padding: 18px 24px 32px;
+    color: var(--text); flex-shrink: 0;
+    position: relative; overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+  .header::before {
+    content: ''; position: absolute;
+    top: -50px; right: -50px;
+    width: 160px; height: 160px;
+    background: radial-gradient(circle, rgba(139,92,246,0.12), transparent 70%);
+    border-radius: 50%; pointer-events: none;
+  }
+  .vault-glyph {
+    width: 50px; height: 50px;
+    background: linear-gradient(135deg, rgba(139,92,246,0.2), rgba(139,92,246,0.05));
+    border: 1px solid rgba(139,92,246,0.3);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; margin-bottom: 14px;
+  }
+  .header h1 { font-size: 26px; font-weight: 800; letter-spacing: -1px; }
+  .header p { font-size: 11px; color: var(--muted-soft); margin-top: 3px; letter-spacing: 1.5px; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+
+  .body {
+    flex: 1; padding: 20px;
+    overflow-y: auto; background: var(--bg);
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+
+  /* Balance strip */
+  .balance-strip {
+    background: linear-gradient(135deg, #160e24 0%, #0f0819 100%);
+    border: 1px solid var(--border-glow);
+    border-radius: 20px; padding: 16px 18px;
+    margin-bottom: 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    position: relative; overflow: hidden;
+    transition: border-color 0.4s;
+  }
+  .balance-strip.deducted { animation: flashRed 0.6s ease; border-color: rgba(244,63,94,0.4); }
+  .balance-strip.credited { animation: flashGreen 0.6s ease; border-color: rgba(16,185,129,0.4); }
+  @keyframes flashRed { 50% { box-shadow: 0 0 24px rgba(244,63,94,0.35); } }
+  @keyframes flashGreen { 50% { box-shadow: 0 0 24px rgba(16,185,129,0.35); } }
+  .bal-left .label { font-size: 9px; opacity: 0.5; letter-spacing: 1.5px; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; margin-bottom: 3px; }
+  .bal-left .val { font-size: 24px; font-weight: 800; letter-spacing: -1px; color: var(--text); transition: color 0.4s; }
+  .bal-left .val.animating { color: var(--accent); }
+  .bal-left .acct { font-size: 10px; opacity: 0.4; font-family: 'JetBrains Mono', monospace; margin-top: 4px; }
+  .delta-badge {
+    position: absolute; top: 8px; right: 60px;
+    font-size: 10px; font-family: 'JetBrains Mono', monospace; font-weight: 700;
+    padding: 2px 9px; border-radius: 20px;
+    opacity: 0; transform: translateY(4px);
+    transition: opacity 0.3s, transform 0.3s; pointer-events: none;
+  }
+  .delta-badge.show { opacity: 1; transform: translateY(0); }
+  .delta-badge.minus { background: rgba(244,63,94,0.1); color: var(--danger); border: 1px solid rgba(244,63,94,0.2); }
+  .delta-badge.plus  { background: rgba(16,185,129,0.1); color: var(--success); border: 1px solid rgba(16,185,129,0.2); }
+  .bal-icon { width: 40px; height: 40px; background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.2); border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+
+  /* Alert */
+  .alert-banner {
+    background: linear-gradient(135deg, #3b1d6e, #2d1554);
+    border: 1px solid rgba(139,92,246,0.3);
+    border-radius: 18px; padding: 14px 16px; margin-bottom: 14px;
+    color: white; display: flex; gap: 12px; align-items: flex-start;
+    box-shadow: 0 4px 20px rgba(109,40,217,0.25);
+    animation: pulseGlow 2.5s ease-in-out infinite;
+  }
+  @keyframes pulseGlow {
+    0%,100% { box-shadow: 0 4px 20px rgba(109,40,217,0.25); }
+    50%      { box-shadow: 0 6px 28px rgba(109,40,217,0.45); }
+  }
+  .alert-icon { font-size: 22px; flex-shrink: 0; }
+  .alert-title { font-size: 14px; font-weight: 700; letter-spacing: -0.3px; }
+  .alert-sub { font-size: 11px; opacity: 0.75; margin-top: 3px; line-height: 1.5; }
+
+  /* Refresh row */
+  .refresh-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .refresh-btn {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--accent); color: white;
+    border: none; border-radius: 12px;
+    padding: 9px 16px;
+    font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .refresh-btn:hover { background: var(--accent-dark); }
+  .refresh-btn .spin { animation: spin 0.7s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .pending-count { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted-soft); }
+
+  /* Transaction card */
+  .tx-card {
+    background: var(--surface);
+    border-radius: 20px; margin-bottom: 14px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    animation: slideUp 0.4s ease;
+    transition: border-color 0.4s, background 0.4s;
+  }
+  @keyframes slideUp { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
+  .tx-header {
+    background: #0d0818; padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.4s;
+  }
+  .tx-badge {
+    font-size: 9px; font-family: 'JetBrains Mono', monospace; font-weight: 700;
+    padding: 3px 10px; border-radius: 20px; letter-spacing: 0.5px;
+    background: rgba(245,158,11,0.1); color: var(--warn);
+    border: 1px solid rgba(245,158,11,0.2);
+  }
+  .tx-id { font-size: 10px; font-family: 'JetBrains Mono', monospace; color: var(--muted); }
+  .tx-body { padding: 16px; }
+  .tx-main { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .tx-people { display: flex; align-items: center; gap: 8px; }
+  .p-avatar {
+    width: 34px; height: 34px; border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex-shrink: 0;
+  }
+  .pa-from { background: rgba(244,63,94,0.12); color: var(--danger); border: 1px solid rgba(244,63,94,0.2); }
+  .pa-to   { background: rgba(59,130,246,0.12); color: #60a5fa; border: 1px solid rgba(59,130,246,0.2); }
+  .arrow-icon { font-size: 14px; color: var(--muted); }
+  .tx-amount { font-size: 22px; font-weight: 800; color: var(--text); }
+  .tx-amount span { font-size: 13px; font-weight: 500; color: var(--muted-soft); }
+
+  .tx-details { border-top: 1px solid var(--border); padding-top: 12px; margin-bottom: 14px; display: flex; flex-direction: column; }
+  .tx-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 12px; border-bottom: 1px solid var(--surface2); }
+  .tx-row:last-child { border-bottom: none; }
+  .tx-row .dk { color: var(--muted); }
+  .tx-row .dv { font-weight: 600; font-family: 'JetBrains Mono', monospace; color: var(--text); }
+
+  /* Risk pills */
+  .risk-summary {
+    background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.15);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 14px;
+  }
+  .risk-title { font-size: 9px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--warn); font-family: 'JetBrains Mono', monospace; margin-bottom: 7px; }
+  .risk-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .risk-pill {
+    font-size: 10px;
+    background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2);
+    color: var(--warn); padding: 2px 9px; border-radius: 20px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Balance impact preview */
+  .impact-preview {
+    background: rgba(139,92,246,0.06); border: 1px solid rgba(139,92,246,0.15);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 14px;
+  }
+  .impact-title { font-size: 9px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted-soft); font-family: 'JetBrains Mono', monospace; margin-bottom: 7px; }
+  .impact-row { display: flex; justify-content: space-between; font-size: 11px; font-family: 'JetBrains Mono', monospace; padding: 4px 0; }
+  .impact-row .ik { color: var(--muted); }
+  .impact-row .iv { font-weight: 700; }
+  .iv-danger { color: var(--danger); }
+  .iv-safe   { color: var(--success); }
+
+  /* Action buttons */
+  .actions { display: flex; gap: 10px; }
+  .btn-yes {
+    flex: 1; padding: 13px;
+    background: linear-gradient(135deg, #059669, #047857);
+    color: white; border: none; border-radius: 14px;
+    font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 4px 16px rgba(5,150,105,0.3);
+  }
+  .btn-yes:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(5,150,105,0.4); }
+  .btn-no {
+    flex: 1; padding: 13px;
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    color: white; border: none; border-radius: 14px;
+    font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 4px 16px rgba(220,38,38,0.3);
+  }
+  .btn-no:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(220,38,38,0.4); }
+  .btn-yes:disabled, .btn-no:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    background: #1e0d30; color: var(--text);
+    border: 1px solid var(--border-glow);
+    padding: 12px 20px; border-radius: 14px;
+    font-size: 13px; font-weight: 600;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+    z-index: 999; white-space: nowrap;
+    animation: toastIn 0.3s ease, toastOut 0.3s ease 2.3s forwards;
+  }
+  @keyframes toastIn  { from { opacity:0; transform:translateX(-50%) translateY(16px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
+  @keyframes toastOut { to { opacity:0; transform:translateX(-50%) translateY(8px); } }
+
+  /* Empty */
+  .empty {
+    text-align: center; padding: 40px 20px;
+    background: var(--surface); border-radius: 20px;
+    border: 1px dashed var(--border);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 5px; }
+  .empty-sub { font-size: 12px; color: var(--muted); }
+
+  .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span class="time">9:41</span>
+    <span>SecurePay · Vault</span>
+    <span>🔐 🔋</span>
+  </div>
+
+  <div class="header">
+    <div class="vault-glyph">🔐</div>
+    <h1>Shadow Vault</h1>
+    <p>Pending Verifications</p>
+  </div>
+
+  <div class="body">
+
+    <!-- Balance -->
+    <div class="balance-strip" id="balance-strip">
+      <div class="bal-left">
+        <div class="label">Available Balance</div>
+        <div class="val" id="balance-val">₹—</div>
+        <div class="acct">XXXX 4821 · Savings</div>
+      </div>
+      <div class="delta-badge" id="delta-badge"></div>
+      <div class="bal-icon">💰</div>
+    </div>
+
+    <div class="alert-banner">
+      <div class="alert-icon">🚨</div>
+      <div>
+        <div class="alert-title">Suspicious Transaction Held!</div>
+        <div class="alert-sub">A flagged transaction is waiting for your confirmation. Your money is safe — approve or block below.</div>
+      </div>
+    </div>
+
+    <div class="refresh-row">
+      <span class="pending-count" id="pending-label">Loading...</span>
+      <button class="refresh-btn" onclick="load()" id="refresh-btn">
+        <span>↺</span> Refresh
+      </button>
+    </div>
+
+    <div id="list"></div>
+    <div style="height:16px;"></div>
+
+  </div>
+</div>
+
+<script>
+const API = "http://127.0.0.1:5000";
+let currentBalance = null;
+
+function fmt(n) {
+  return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+}
+
+function setBalance(newBal, animate) {
+  const oldBal = currentBalance;
+  currentBalance = newBal;
+
+  const valEl  = document.getElementById('balance-val');
+  const strip  = document.getElementById('balance-strip');
+  const badge  = document.getElementById('delta-badge');
+
+  valEl.textContent = fmt(newBal);
+
+  if (!animate || oldBal === null) return;
+  const diff = newBal - oldBal;
+  if (Math.abs(diff) < 1) return;
+
+  const cls = diff < 0 ? 'deducted' : 'credited';
+  strip.classList.add(cls);
+  setTimeout(() => strip.classList.remove(cls), 700);
+
+  badge.textContent = (diff > 0 ? '+' : '') + fmt(diff);
+  badge.className = 'delta-badge show ' + (diff < 0 ? 'minus' : 'plus');
+  valEl.classList.add('animating');
+  setTimeout(() => { badge.classList.remove('show'); valEl.classList.remove('animating'); }, 2500);
+}
+
+function showToast(msg) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2700);
+}
+
+async function load() {
+  const btn = document.getElementById('refresh-btn');
+  btn.innerHTML = '<span class="spin">↺</span> Loading';
+  btn.disabled = true;
+
+  try {
+    const res  = await fetch(API + "/approvals");
+    const data = await res.json();
+
+    // Update balance
+    if (data.balance !== undefined) setBalance(data.balance, false);
+
+    const items = data.items || data; // backwards compat
+    const label = document.getElementById('pending-label');
+    label.textContent = items.length === 0
+      ? 'No pending items'
+      : `${items.length} pending verification${items.length > 1 ? 's' : ''}`;
+
+    const list = document.getElementById('list');
+
+    if (items.length === 0) {
+      list.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">✅</div>
+          <div class="empty-title">Vault is Clear</div>
+          <div class="empty-sub">No transactions pending verification</div>
+        </div>`;
+    } else {
+      list.innerHTML = items.map(t => {
+        const amt = Number(t.amount);
+        const afterApprove = currentBalance !== null ? fmt(currentBalance - amt) : '—';
+        const afterReject  = currentBalance !== null ? fmt(currentBalance) + ' (unchanged)' : '—';
+        return `
+        <div class="tx-card" id="card-${t.transaction_id}">
+          <div class="tx-header">
+            <span class="tx-badge">⚠ NEEDS VERIFICATION</span>
+            <span class="tx-id">#${t.transaction_id}</span>
+          </div>
+          <div class="tx-body">
+            <div class="tx-main">
+              <div class="tx-people">
+                <div class="p-avatar pa-from">${t.user[0].toUpperCase()}</div>
+                <span class="arrow-icon">→</span>
+                <div class="p-avatar pa-to">${t.recipient[0].toUpperCase()}</div>
+                <div style="margin-left:6px;">
+                  <div style="font-size:13px;font-weight:700;color:var(--text);">${t.user} → ${t.recipient}</div>
+                  <div style="font-size:10px;color:var(--muted-soft);font-family:'JetBrains Mono',monospace;">New recipient · Flagged</div>
+                </div>
+              </div>
+              <div class="tx-amount">₹<span>${amt.toLocaleString('en-IN')}</span></div>
+            </div>
+
+            <div class="tx-details">
+              <div class="tx-row"><span class="dk">Status</span><span class="dv" style="color:var(--warn);">HELD IN VAULT</span></div>
+              <div class="tx-row"><span class="dk">Vault State</span><span class="dv">${t.status}</span></div>
+            </div>
+
+            <div class="risk-summary">
+              <div class="risk-title">⚠ Risk signals detected</div>
+              <div class="risk-pills">
+                <span class="risk-pill">SIM Swapped</span>
+                <span class="risk-pill">New Device</span>
+                <span class="risk-pill">New Recipient</span>
+                ${amt > 10000 ? '<span class="risk-pill">Above ₹10K</span>' : ''}
+              </div>
+            </div>
+
+            <div class="impact-preview">
+              <div class="impact-title">Balance impact if you decide</div>
+              <div class="impact-row">
+                <span class="ik">✅ It was me →</span>
+                <span class="iv iv-danger">${afterApprove} (−${fmt(amt)})</span>
+              </div>
+              <div class="impact-row">
+                <span class="ik">❌ Fraud →</span>
+                <span class="iv iv-safe">${afterReject}</span>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button class="btn-yes" onclick="decide(${t.transaction_id}, 'YES', ${amt})">
+                ✅ It was me
+              </button>
+              <button class="btn-no" onclick="decide(${t.transaction_id}, 'NO', ${amt})">
+                ❌ Fraud!
+              </button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  } catch(e) {
+    document.getElementById('list').innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">⚠️</div>
+        <div class="empty-title">Server Offline</div>
+        <div class="empty-sub">Make sure Flask is running on port 5000</div>
+      </div>`;
+    document.getElementById('pending-label').textContent = 'Connection failed';
+  }
+
+  btn.innerHTML = '<span>↺</span> Refresh';
+  btn.disabled = false;
+}
+
+async function decide(id, decision, amount) {
+  const card = document.getElementById('card-' + id);
+  card.querySelectorAll('button').forEach(b => b.disabled = true);
+
+  try {
+    const res  = await fetch(API + "/approve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ transaction_id: id, decision })
+    });
+    const data = await res.json();
+
+    // Update balance with animation
+    if (data.balance !== undefined) setBalance(data.balance, true);
+
+    if (decision === 'YES') {
+      card.style.borderColor = 'rgba(16,185,129,0.35)';
+      card.querySelector('.tx-header').style.background = '#052e1a';
+      card.querySelector('.tx-header .tx-badge').textContent = '✅ APPROVED & RELEASED';
+      card.querySelector('.tx-header .tx-badge').style.cssText = 'background:rgba(16,185,129,0.1);color:#10b981;border-color:rgba(16,185,129,0.2)';
+      card.querySelector('.actions').innerHTML = `
+        <div style="width:100%;text-align:center;padding:12px;color:#10b981;font-weight:700;font-size:14px;background:rgba(16,185,129,0.06);border-radius:12px;border:1px solid rgba(16,185,129,0.2);">
+          ✅ Released · ₹${Number(amount).toLocaleString('en-IN')} sent
+        </div>`;
+      showToast('✅ Payment released · Balance updated');
+    } else {
+      card.style.borderColor = 'rgba(244,63,94,0.35)';
+      card.querySelector('.tx-header').style.background = '#1f0612';
+      card.querySelector('.tx-header .tx-badge').textContent = '🛡️ FRAUD BLOCKED';
+      card.querySelector('.tx-header .tx-badge').style.cssText = 'background:rgba(244,63,94,0.1);color:#f43f5e;border-color:rgba(244,63,94,0.2)';
+      card.querySelector('.actions').innerHTML = `
+        <div style="width:100%;text-align:center;padding:12px;color:#f43f5e;font-weight:700;font-size:14px;background:rgba(244,63,94,0.06);border-radius:12px;border:1px solid rgba(244,63,94,0.2);">
+          🛡️ Fraud blocked · ₹0 lost · Balance safe
+        </div>`;
+      showToast('🛡️ Fraud blocked! Your balance is safe');
+    }
+
+    setTimeout(() => load(), 2200);
+  } catch(e) {
+    showToast('⚠ Error connecting to server');
+    card.querySelectorAll('button').forEach(b => b.disabled = false);
+  }
+}
+
+load();
+</script>
+</body>
+</html>
